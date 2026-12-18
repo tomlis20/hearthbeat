@@ -1,0 +1,35 @@
+## Interface: 16001
+## Title: Hearthbeat
+## Notes: A health app for your character: steps, sleep and what you eat.
+## Author: Tomasz
+## Version: 0.4.1
+## IconTexture: Interface\Icons\Ability_Rogue_Sprint
+## SavedVariables: HearthbeatDB
+## AddonCompartmentFunc: Hearthbeat_OnCompartmentClick
+
+Core\Core.lua
+Core\Data.lua
+Core\Goals.lua
+UI\Theme.lua
+UI\Widgets.lua
+UI\BarChart.lua
+UI\Ring.lua
+Modules\Steps\Steps.lua
+Modules\Steps\StepsUI.lua
+Modules\Sleep\SleepMath.lua
+Modules\Sleep\Sleep.lua
+Modules\Sleep\SleepUI.lua
+Modules\Food\FoodTypes.lua
+Modules\Food\Food.lua
+Modules\Food\FoodUI.lua
+UI\Badge.lua
+UI\Dashboard.lua
+UI\Toast.lua
+UI\SettingsPage.lua
+Modules\Summary\Summary.lua
+Modules\Share\Codec.lua
+Modules\Share\Plausible.lua
+Modules\Share\Comms.lua
+Modules\Share\Share.lua
+Modules\Share\ShareUI.lua
+Core\Init.lua
