@@ -233,7 +233,15 @@ function UI:RefreshCard()
         end
     end
 
-    card.status:SetText("")
+    local bits = {}
+    local rings = claim.rings
+    if rings and (rings.total or 0) > 0 then
+        table.insert(bits, string.format("%d of %d rings closed", rings.closed or 0, rings.total))
+    end
+    if (claim.streak or 0) > 0 then
+        table.insert(bits, string.format("%d day streak", claim.streak))
+    end
+    card.status:SetText(table.concat(bits, "  -  "))
 
     local label = entry.verdict and Plausible.LABEL[entry.verdict.verdict]
     if label then
