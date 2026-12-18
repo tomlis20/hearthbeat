@@ -2,7 +2,7 @@
 ## Title: Hearthbeat
 ## Notes: A health app for your character: steps, sleep and what you eat.
 ## Author: Tomasz
-## Version: 0.5.1
+## Version: 0.5.2
 ## IconTexture: Interface\Icons\Ability_Rogue_Sprint
 ## SavedVariables: HearthbeatDB
 ## AddonCompartmentFunc: Hearthbeat_OnCompartmentClick
