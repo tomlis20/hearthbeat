@@ -100,7 +100,10 @@ function UI:CreateCard()
     if self.card then return self.card end
 
     local f = CreateFrame("Frame", "HearthbeatProfileCard", UIParent)
-    f:SetSize(330, 250)
+    -- Sized with clearance for the ornate GenericMetal border: the art eats
+    -- into the frame on every edge, so text anchored tight to sp(4)/sp(6)
+    -- still sat under the corner pieces. sp(10) margins give it real room.
+    f:SetSize(360, 300)
     f:SetPoint("CENTER", UIParent, "CENTER", 0, sp(20))
     f:SetFrameStrata("DIALOG")
     f:SetToplevel(true)
@@ -118,7 +121,7 @@ function UI:CreateCard()
 
     local close = CreateFrame("Button", nil, f)
     close:SetSize(22, 22)
-    close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -sp(2), -sp(2))
+    close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -sp(8), -sp(8))
     local x = T.Text(close, T.type.title, C.textDim, "CENTER")
     x:SetPoint("CENTER")
     x:SetText("x")
@@ -127,33 +130,27 @@ function UI:CreateCard()
     close:SetScript("OnClick", function() f:Hide() end)
 
     f.who = T.Text(f, T.type.heading, C.gold or C.text)
-    f.who:SetPoint("TOPLEFT", f, "TOPLEFT", sp(4), -sp(4))
+    f.who:SetPoint("TOPLEFT", f, "TOPLEFT", sp(10), -sp(10))
 
     f.mark = verdictMark(f)
     f.mark:SetPoint("LEFT", f.who, "RIGHT", sp(2), 0)
 
-    -- The line that has to be here. A shared profile is a claim.
-    f.reported = T.Text(f, T.type.caption, C.textDim)
-    f.reported:SetPoint("TOPLEFT", f.who, "BOTTOMLEFT", 0, -sp(1))
-    f.reported:SetWidth(290)
-    f.reported:SetWordWrap(true)
-    f.reported:SetText("Reported by this player, not measured by you.")
-
     -- Rings, one per metric this client tracks.
     f.columns = {}
     local strip = CreateFrame("Frame", nil, f)
-    strip:SetPoint("TOPLEFT", f.reported, "BOTTOMLEFT", 0, -sp(3))
-    strip:SetPoint("RIGHT", f, "RIGHT", -sp(4), 0)
+    strip:SetPoint("TOPLEFT", f.who, "BOTTOMLEFT", 0, -sp(8))
+    strip:SetPoint("RIGHT", f, "RIGHT", -sp(10), 0)
     strip:SetHeight(120)
     f.strip = strip
 
     f.footer = T.Text(f, T.type.caption, C.textFaint)
-    f.footer:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", sp(4), sp(3))
-    f.footer:SetWidth(290)
+    f.footer:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", sp(10), sp(10))
+    f.footer:SetWidth(280)
     f.footer:SetWordWrap(true)
 
     f.status = T.Text(f, T.type.small, C.textDim)
     f.status:SetPoint("BOTTOMLEFT", f.footer, "TOPLEFT", 0, sp(2))
+    f.status:SetText("")
 
     self.card = f
     return f
@@ -173,7 +170,7 @@ local function layoutCardColumns(card)
             })
             col.ring:SetPoint("TOP", col, "TOP", 0, 0)
             col.name = T.Text(col, T.type.caption, C.textDim, "CENTER")
-            col.name:SetPoint("TOP", col.ring, "BOTTOM", 0, -sp(1))
+            col.name:SetPoint("TOP", col.ring, "BOTTOM", 0, -sp(4))
             col.value = T.Text(col, T.type.small, C.text, "CENTER")
             col.value:SetPoint("TOP", col.name, "BOTTOM", 0, -sp(1))
             card.columns[i] = col
@@ -236,28 +233,9 @@ function UI:RefreshCard()
         end
     end
 
-    local bits = {}
-    local rings = claim.rings
-    if rings and (rings.total or 0) > 0 then
-        table.insert(bits, string.format("%d of %d rings closed", rings.closed or 0, rings.total))
-    end
-    if (claim.streak or 0) > 0 then
-        table.insert(bits, string.format("%d day streak", claim.streak))
-    end
-    if entry.source == "line" and not entry.gotDetail then
-        table.insert(bits, "summary only")
-    end
-    card.status:SetText(table.concat(bits, "  -  "))
+    card.status:SetText("")
 
-    local label = entry.verdict and Plausible.LABEL[entry.verdict.verdict]
-    if label then
-        local colour = VERDICT_COLOUR[entry.verdict.verdict] or C.textFaint
-        card.footer:SetTextColor(unpack(colour))
-        card.footer:SetText(label .. ". " .. Plausible.DISCLAIMER)
-    else
-        card.footer:SetTextColor(unpack(C.textFaint))
-        card.footer:SetText(Plausible.DISCLAIMER)
-    end
+    card.footer:SetText("")
 end
 
 ---------------------------------------------------------------------------
