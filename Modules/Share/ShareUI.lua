@@ -235,7 +235,15 @@ function UI:RefreshCard()
 
     card.status:SetText("")
 
-    card.footer:SetText("")
+    local label = entry.verdict and Plausible.LABEL[entry.verdict.verdict]
+    if label then
+        local colour = VERDICT_COLOUR[entry.verdict.verdict] or C.textFaint
+        card.footer:SetTextColor(unpack(colour))
+        card.footer:SetText(label .. ". " .. Plausible.DISCLAIMER)
+    else
+        card.footer:SetTextColor(unpack(C.textFaint))
+        card.footer:SetText(Plausible.DISCLAIMER)
+    end
 end
 
 ---------------------------------------------------------------------------
