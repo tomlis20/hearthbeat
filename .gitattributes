@@ -1,0 +1,9 @@
+#
+
+# Keep developer-only files out of release archives built with `git archive`
+# (see Tools/package.sh). They are not listed in the .toc and WoW never loads
+# them, so they only bloat the CurseForge upload.
+.gitattributes export-ignore
+.gitignore     export-ignore
+Tools/         export-ignore
+Tests/         export-ignore
