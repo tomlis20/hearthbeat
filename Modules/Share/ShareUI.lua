@@ -320,23 +320,45 @@ function def:CreatePage(parent)
     title:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
     title:SetText("Friends")
 
+    -- Refresh asks other people's clients for their rings. It is a different
+    -- kind of action from the two Share buttons - those put *our* numbers
+    -- out, this pulls *theirs* in - so it sits apart from them rather than
+    -- reading as a third item in one undifferentiated row.
     local refresh = W.Button(page, "Refresh", function()
-        local ok, wait = Share:Refresh()
-        if not ok then HB:Print("just asked - try again in " .. tostring(wait) .. "s.") end
-    end, 74, 20)
+        local ok, info = Share:Refresh()
+        if not ok then
+            HB:Print("just asked - try again in " .. tostring(info) .. "s.")
+        elseif info == 0 then
+            -- Nothing could be asked. Saying so matters more than it looks:
+            -- a button that silently does nothing reads as a broken button,
+            -- which is exactly how this was reported from a live client.
+            if not Share.Comms.addonChannelOpen then
+                HB:Print("this realm does not allow add-on messages, so rings "
+                    .. "cannot be collected. Sharing to chat still works.")
+            else
+                HB:Print("nobody to ask - join a guild or a group first.")
+            end
+        else
+            HB:Print("asked your guild and group - replies appear as they arrive.")
+        end
+    end, 74, 22)
     refresh:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, 0)
 
     -- Sharing happens from a button, which is a hardware event, so SAY works
     -- here as well as GUILD and PARTY.
+    --
+    -- The two of these are one group, tight together and set well clear of
+    -- Refresh, and both read as a whole action: "Share to party" on its own
+    -- was just a stray preposition.
     local shareGuild = W.Button(page, "Share to guild", function()
         Share:ShareTo("guild")
-    end, 104, 20)
-    shareGuild:SetPoint("RIGHT", refresh, "LEFT", -sp(2), 0)
+    end, 104, 22)
+    shareGuild:SetPoint("RIGHT", refresh, "LEFT", -sp(6), 0)
 
-    local shareParty = W.Button(page, "to party", function()
+    local shareParty = W.Button(page, "Share to party", function()
         Share:ShareTo("party")
-    end, 66, 20)
-    shareParty:SetPoint("RIGHT", shareGuild, "LEFT", -sp(2), 0)
+    end, 104, 22)
+    shareParty:SetPoint("RIGHT", shareGuild, "LEFT", -sp(1), 0)
 
     ---------------------------------------------------------------------
     -- The honest framing, stated once at the top where it belongs.

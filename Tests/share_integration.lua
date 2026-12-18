@@ -411,6 +411,45 @@ try("wide window", function()
     page:Refresh()
 end)
 
+print("== Refresh says what it did (reported as a dead button) ==")
+-- Reported from a live client: "the refresh button doesn't work there".
+-- It was working - it just had nothing to say. Refresh returns (true, 0)
+-- when there is nobody to ask or the addon channel is shut, and the button
+-- printed nothing in either case, so pressing it did nothing observable.
+-- The count is what the button branches on, so that is what is pinned here.
+roster.guild, roster.party = {}, {}
+Comms.queue, Comms.queueHead = {}, 1
+Comms.lockedOut, Comms.addonChannelOpen = false, true
+
+Share.lastRefresh = 0
+local didRefresh, sent = Share:Refresh()
+is("solo: it still succeeds", didRefresh, true)
+is("but asks nobody", sent, 0)
+
+-- In a guild there is somebody to ask.
+roster.guild = { "Bybsie", "Byblock" }
+Share.lastRefresh = 0
+local didGuild, sent2 = Share:Refresh()
+is("in a guild: asks someone", didGuild, true)
+ok("at least one channel", sent2 >= 1, sent2)
+
+-- A shut channel is the other way to ask nobody, and the button tells the
+-- player that rather than looking broken.
+Comms.addonChannelOpen, Comms.lockedOut = false, true
+Share.lastRefresh = 0
+local didShut, sent3 = Share:Refresh()
+is("shut channel: still succeeds", didShut, true)
+is("and asks nobody", sent3, 0)
+Comms.addonChannelOpen, Comms.lockedOut = true, false
+
+-- The cooldown is the one case that is a refusal, and it reports seconds.
+Share.lastRefresh = 0
+Share:Refresh()
+local didSecond, wait = Share:Refresh()
+is("second press is refused", didSecond, false)
+ok("and says how long", type(wait) == "number" and wait > 0, wait)
+roster.guild = {}
+
 print("== peers are sorted and bounded ==")
 local list = Share:PeerList()
 ok("both listed", #list >= 2, #list)
