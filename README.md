@@ -306,7 +306,7 @@ Tools/check.sh
 ```
 
 That syntax-checks every file, confirms the `.toc` and the files on disk agree,
-and runs the tests — 748 of them. The interesting one is
+and runs the tests — 766 of them. The interesting one is
 `Tests/integration.lua`, which mocks enough of the WoW client to load the whole
 add-on, boot it, walk, eat, sleep, build every page and run every slash
 command. It catches the runtime mistakes a syntax check cannot.

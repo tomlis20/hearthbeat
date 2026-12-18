@@ -271,11 +271,23 @@ do
     outer:SetHeight(300)
     ok("starts unscrolled", inner.scrollY == 0)
 
+    -- The first version anchored the inner frame by its top corners only,
+    -- so it had no height at all and the clipping parent had nothing to
+    -- show: Settings came up completely blank in game while every test
+    -- here still passed. A scroll child must always carry a real height,
+    -- so both of these assert the height it actually carries - asserting
+    -- merely that it has one passes against the bug, because a mock frame
+    -- defaults to 100px where a real one would be zero.
+    inner:SetContentHeight(0)
+    is("scroll child fills the viewport when content is shorter",
+       inner:GetHeight(), 300)
+
     inner:SetContentHeight(200)
     is("content fits: nothing to scroll", inner.scrollY, 0)
 
     inner:SetContentHeight(500)
     is("still unscrolled until the wheel moves it", inner.scrollY, 0)
+    is("scroll child grows to hold the content", inner:GetHeight(), 500)
 
     local wheel = outer:GetScript("OnMouseWheel")
     wheel(outer, -1)  -- one notch down
@@ -324,6 +336,53 @@ ok("window exists", HB.Dashboard.frame ~= nil)
 -- game.
 ok("window uses the game's metal frame", HB.Dashboard.frame.__nineSliced == true)
 ok("window has a title bar", HB.Dashboard.frame.titleBar ~= nil)
+
+-- The title band and the content below it are positioned by two separate
+-- expressions, and when they disagreed the page heading printed straight
+-- over the window title in game. This is pure arithmetic, so it can be
+-- checked here even though nothing renders.
+local L = HB.DashboardLayout
+ok("layout geometry is published", L ~= nil)
+ok("content starts below the title band",
+   L.contentTop >= L.bandTop + L.bandHeight,
+   "band ends " .. (L.bandTop + L.bandHeight) .. ", content starts " .. L.contentTop)
+-- The band sits inside the window, below the frame's border art, rather
+-- than straddling it: drawn above that line it paints over the frame's
+-- own edge and reads as stuck on rather than part of the window.
+ok("title band sits inside the frame, not on its border",
+   L.bandTop >= L.frameInset, "band top " .. L.bandTop .. ", inset " .. L.frameInset)
+-- The band has to be taller than the close button or the button fills it
+-- edge to edge with no margin, which is what left it hanging off the
+-- strip. UIPanelCloseButton is 24x24.
+-- The band has to clear the button by a real margin, not a tight fit:
+-- the template close button looked contained by this same arithmetic
+-- twice and still drew past its own box in game (its atlas art ignores
+-- the frame it is pinned to), which is why the button is now drawn from
+-- scratch instead of inherited - see UI/Dashboard.lua. 20px of margin is
+-- the only way left to be sure after that.
+ok("title band clears the close button by a real margin",
+   L.bandHeight >= L.closeH + 20,
+   "band " .. L.bandHeight .. ", button " .. L.closeH)
+-- The content starts far enough down that the title bar is a title bar.
+ok("content is pushed clear of the title bar",
+   L.contentTop >= 60, "content starts at " .. L.contentTop)
+
+-- The content pane's own gap from the frame, once the border art (which
+-- the gap has to clear first) is accounted for, must equal the visible
+-- gap between the sidebar and content - the same void, even on every
+-- side that isn't shared with the sidebar. The right/bottom gap used to
+-- be sized as if there were no border to clear, so it landed almost on
+-- top of the border art rather than past it with a real gap.
+is("content's gap from the frame matches the sidebar's gap from content",
+   L.contentEdgeGap - L.frameInset, L.sidebarContentGap)
+
+-- The window drags from anywhere that is not a control, not just from
+-- the title bar: the big empty content area is the obvious place to
+-- grab it and used not to work.
+ok("the window itself is a drag handle",
+   HB.Dashboard.frame:GetScript("OnDragStart") ~= nil)
+ok("the title bar is a drag handle",
+   HB.Dashboard.frame.titleBar:GetScript("OnDragStart") ~= nil)
 -- The rings must draw as a Cooldown swipe, not fall back to the sprite
 -- ring whose composited anti-aliased edges rippled visibly in game. Test
 -- the widget directly: reaching into the page's internals made this pass

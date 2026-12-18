@@ -23,7 +23,10 @@ function W.Button(parent, label, onClick, width, height)
     b:SetSize(width or 80, height or 22)
     b.bg = T.Fill(b, C.surface)
     T.Border(b, C.border)
-    b.text = T.Text(b, T.type.small, C.text, "CENTER")
+    -- Body, not small: 11px text in a 22px button left the label looking
+    -- lost in its own box. This is the whole add-on's buttons at once,
+    -- which is the point - they were all the same bit too small.
+    b.text = T.Text(b, T.type.body, C.text, "CENTER")
     b.text:SetPoint("CENTER")
     b.text:SetText(label)
     b:SetScript("OnEnter", function(self) self.bg:SetColorTexture(unpack(C.surfaceHi)) end)
@@ -188,6 +191,11 @@ function W.ScrollPanel(parent)
     inner:SetPoint("TOPRIGHT", outer, "TOPRIGHT", 0, 0)
     inner.scrollY = 0
     inner.contentHeight = 0
+    -- A frame anchored only by its top corners has no height, and a
+    -- clipping parent then has nothing to show: the first version of this
+    -- left Settings completely blank in game. The inner frame always
+    -- carries a real height - the viewport's until content declares more.
+    inner:SetHeight(math.max(1, outer:GetHeight() or 1))
 
     local function reposition()
         inner:ClearAllPoints()
@@ -206,6 +214,9 @@ function W.ScrollPanel(parent)
     -- the new overflow, and growing it back snaps the content into view.
     function inner:SetContentHeight(h)
         self.contentHeight = h or 0
+        -- Never shorter than the viewport, or the clip has nothing to
+        -- show; taller exactly when the content really is taller.
+        self:SetHeight(math.max(1, outer:GetHeight() or 1, self.contentHeight))
         self.scrollY = math.max(0, math.min(overflow(), self.scrollY))
         reposition()
     end

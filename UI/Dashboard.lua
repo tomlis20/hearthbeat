@@ -22,17 +22,62 @@ local SIDEBAR_W = 150
 -- first guessed, which is why content inset that tight still painted over
 -- the border along its whole length rather than just at a corner.
 local FRAME_INSET = 18
--- Height of the title strip across the top, as Blizzard's panels have.
-local TITLE_H = 26
--- The ornamental corner piece reaches in further still than the straight
--- bevel - measured at roughly twice FRAME_INSET - so the title ribbon
--- needs extra clearance on top of it or its corners sit under the
--- flourish instead of past it, and the top gap keeps it off the bevel
--- itself rather than merely off the corner art.
-local TITLE_TOP_GAP = 8
-local TITLE_SIDE_GAP = FRAME_INSET + 14
-local MIN_W, MIN_H = 700, 530
-local DEF_W, DEF_H = 820, 580
+-- The title band belongs to the frame's top edge, not to the content
+-- inside it, below the frame's border art rather than straddling it.
+-- Straddling is what made it look stuck on rather than part of the
+-- window: the metal border is about FRAME_INSET thick, so a band drawn
+-- above that line is painted over the frame's own edge.
+--
+-- Height is set by the close button, not by taste. The button is the
+-- game's own UIPanelCloseButton, left at its native, undeclared size
+-- rather than forced to a size this code picks - an earlier attempt to
+-- resize it and pin its textures to that size still drew past its own
+-- box in game, so the honest fix is margin, not another number claiming
+-- to be exact. CLOSE_BUTTON_H is its declared 24x24 for the layout
+-- report below; the extra 24px of band on top of that is deliberately
+-- generous rather than a tight fit around art this code does not draw.
+local BAND_TOP = FRAME_INSET
+local TITLE_SIDE_GAP = FRAME_INSET
+local CLOSE_BUTTON_H = 24
+local TITLE_H = CLOSE_BUTTON_H + 24
+-- Air under the band before the sidebar and content start. Content then
+-- begins 64px down, clear of a title bar that has room to breathe.
+local TITLE_BOTTOM_GAP = 10
+-- The content pane's gap from the frame on every edge it does not share
+-- with the sidebar: border clearance plus a real visible gap past it,
+-- same two insets stacked the same way as the sidebar-to-content gap on
+-- the left. Named once and used both for the anchor and for the window
+-- minimum below it, so widening this gap cannot quietly overflow the
+-- window again the way the title bar once did.
+local CONTENT_EDGE_GAP = FRAME_INSET + sp(5)
+-- Vertical chrome: the band, where it starts, the air under it, and the
+-- content pane's own bottom gap. Derived rather than written down, so a
+-- change to the header or the content gap cannot silently shrink the
+-- content area below what the pages need - which is how Summary came to
+-- overflow the window once already.
+local CHROME_V = BAND_TOP + TITLE_H + TITLE_BOTTOM_GAP + CONTENT_EDGE_GAP
+-- What the tallest page actually needs: Summary stacks a 176px hero, a
+-- 116px week strip and three 22px rows plus gaps and insets.
+local CONTENT_MIN_H = 530
+-- Where the band is and where content starts, as one published set, so
+-- the "content begins below the band" invariant can be asserted instead
+-- of being re-derived by hand at each anchor. Getting these two out of
+-- step is exactly what printed the page heading over the window title.
+HB.DashboardLayout = {
+    bandTop        = BAND_TOP,
+    bandHeight     = TITLE_H,
+    contentTop     = BAND_TOP + TITLE_H + TITLE_BOTTOM_GAP,
+    frameInset     = FRAME_INSET,
+    closeH         = CLOSE_BUTTON_H,
+    -- The visible gap between the sidebar and content, and content's own
+    -- gap from the frame once the border art is cleared out of it -
+    -- these have to be equal, or the padding reads as even on one side
+    -- of the content pane and missing on the others.
+    sidebarContentGap = sp(5),
+    contentEdgeGap    = CONTENT_EDGE_GAP,
+}
+local MIN_W, MIN_H = 700, CONTENT_MIN_H + CHROME_V
+local DEF_W, DEF_H = 820, MIN_H + 50
 local MAX_W, MAX_H = 1200, 900
 
 local Dashboard = {}
@@ -155,8 +200,8 @@ function Dashboard:Create()
     -- Built before the sidebar/content so they can hang off its bottom
     -- edge instead of duplicating its geometry by hand.
     local titleBar = CreateFrame("Frame", nil, f)
-    titleBar:SetPoint("TOPLEFT", f, "TOPLEFT", TITLE_SIDE_GAP, -(FRAME_INSET + TITLE_TOP_GAP))
-    titleBar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -TITLE_SIDE_GAP, -(FRAME_INSET + TITLE_TOP_GAP))
+    titleBar:SetPoint("TOPLEFT", f, "TOPLEFT", TITLE_SIDE_GAP, -BAND_TOP)
+    titleBar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -TITLE_SIDE_GAP, -BAND_TOP)
     titleBar:SetHeight(TITLE_H)
     local tile = titleBar:CreateTexture(nil, "ARTWORK")
     tile:SetAllPoints(titleBar)
@@ -172,23 +217,44 @@ function Dashboard:Create()
         tile:SetColorTexture(0, 0, 0, 0.45)
     end
     local titleText = T.Text(titleBar, T.type.title, C.gold, "CENTER")
-    titleText:SetPoint("CENTER", titleBar, "CENTER", 0, 0)
+    -- Nudged up a pixel: a font string centred on its own box sits
+    -- visually low, because the descender space below the baseline is
+    -- part of that box and the capitals are not.
+    titleText:SetPoint("CENTER", titleBar, "CENTER", 0, 1)
     titleText:SetText("Hearthbeat")
     dragArea(titleBar)
+    -- The whole window is a drag handle, not just the title bar: anywhere
+    -- that is not a button or an input drags it. The sidebar was already
+    -- draggable but is mostly covered by nav rows, and the big empty
+    -- content area - the obvious place to grab - was not draggable at all.
+    dragArea(f)
     f.titleBar = titleBar
 
-    -- The game's own close button, so it matches every other panel.
+    -- The game's own close button, at the band's right end. Left at its
+    -- native size on purpose, not forced to CLOSE_BUTTON_H: an earlier
+    -- attempt resized it and separately pinned its textures to that size,
+    -- and the art still drew past its own box in game regardless. Rather
+    -- than fight that again, the band is simply given enough clearance
+    -- around the button's own declared 24x24 for whatever the art
+    -- actually draws at - the same generous margin that already measured
+    -- correctly for the custom button this replaces.
     local close = select(2, pcall(CreateFrame, "Button", nil, f, "UIPanelCloseButton"))
     if type(close) ~= "table" then
+        -- No such template on this client: the plain button this
+        -- replaced, kept only as a fallback so there is still a way to
+        -- close the window.
         close = CreateFrame("Button", nil, f)
-        local x = T.Text(close, T.type.title, C.textDim, "CENTER")
-        x:SetPoint("CENTER")
-        x:SetText("x")
-        close:SetScript("OnEnter", function() x:SetTextColor(unpack(C.text)) end)
-        close:SetScript("OnLeave", function() x:SetTextColor(unpack(C.textDim)) end)
+        close:SetSize(CLOSE_BUTTON_H, CLOSE_BUTTON_H)
+        local closeBg = T.Fill(close, { 0.45, 0.07, 0.07, 1 })
+        local closeX = T.Text(close, T.type.body, C.gold, "CENTER")
+        closeX:SetPoint("CENTER")
+        closeX:SetText("X")
+        close:SetScript("OnEnter", function() closeBg:SetColorTexture(0.62, 0.10, 0.10, 1) end)
+        close:SetScript("OnLeave", function() closeBg:SetColorTexture(0.45, 0.07, 0.07, 1) end)
     end
-    close:SetSize(24, 24)
-    close:SetPoint("RIGHT", titleBar, "RIGHT", -2, 0)
+    -- Nudged up: the button's frame is centred on the band already, but
+    -- its own art sits low within that frame.
+    close:SetPoint("RIGHT", titleBar, "RIGHT", -6, 3)
     close:SetScript("OnClick", function() f:Hide() end)
 
     -- Sidebar. No solid panel of its own any more - that was a second
@@ -202,8 +268,13 @@ function Dashboard:Create()
     -- Both corners share the title bar's left inset so the sidebar's left
     -- edge is a single straight line, not two different x offsets fighting
     -- over where the frame's own SetWidth leaves it.
-    side:SetPoint("TOPLEFT", titleBar, "BOTTOMLEFT", 0, -sp(3))
-    side:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", TITLE_SIDE_GAP, FRAME_INSET)
+    -- Both corners inset by FRAME_INSET, so the sidebar's left edge is one
+    -- straight line clear of the border art. It cannot hang off the title
+    -- band's corner any more: the band now sits in the frame's top edge
+    -- and is deliberately inset far less than content may be.
+    side:SetPoint("TOPLEFT", f, "TOPLEFT", FRAME_INSET,
+                  -(BAND_TOP + TITLE_H + TITLE_BOTTOM_GAP))
+    side:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", FRAME_INSET, FRAME_INSET)
     side:SetWidth(SIDEBAR_W)
     local sideEdge = side:CreateTexture(nil, "BORDER")
     sideEdge:SetColorTexture(unpack(C.border))
@@ -212,7 +283,9 @@ function Dashboard:Create()
     sideEdge:SetWidth(1)
 
     local charName = T.Text(side, T.type.body, C.textDim)
-    charName:SetPoint("TOPLEFT", side, "TOPLEFT", sp(4), -sp(4))
+    -- sp(3) matches navButton's icon inset, so the name and the icons
+    -- below it share one left edge.
+    charName:SetPoint("TOPLEFT", side, "TOPLEFT", sp(3), -sp(3))
     f.charName = charName
     dragArea(side)
 
@@ -236,7 +309,7 @@ function Dashboard:Create()
     -- Content area
     local content = CreateFrame("Frame", nil, f)
     content:SetPoint("TOPLEFT", side, "TOPRIGHT", sp(5), 0)
-    content:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -sp(5), sp(5))
+    content:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -CONTENT_EDGE_GAP, CONTENT_EDGE_GAP)
     f.content = content
 
     -- Navigation
