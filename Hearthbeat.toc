@@ -33,4 +33,5 @@ Modules\Share\Plausible.lua
 Modules\Share\Comms.lua
 Modules\Share\Share.lua
 Modules\Share\ShareUI.lua
+UI\SharePrompt.lua
 Core\Init.lua
