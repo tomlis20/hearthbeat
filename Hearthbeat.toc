@@ -10,6 +10,7 @@
 Core\Core.lua
 Core\Data.lua
 Core\Goals.lua
+Core\Records.lua
 UI\Theme.lua
 UI\Widgets.lua
 UI\BarChart.lua

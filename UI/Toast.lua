@@ -115,6 +115,22 @@ HB:On("GOAL_MET", function(def, value, goal)
         .. " - " .. HB:FormatMetric(def, value))
 end)
 
+-- A lifetime best (Core/Records.lua). The beaten number is named rather
+-- than left implied: "new steps record" on its own is a fact, "and the old
+-- one was 14,200" is the bit worth coming back for.
+HB:On("RECORD_SET", function(def, value, previous)
+    local title = def.recordTitle or ("New " .. def.title:lower() .. " record")
+    Toast:Show({
+        title = title,
+        sub = HB:FormatMetric(def, value) .. " - beats " .. HB:FormatMetric(def, previous),
+        icon = def.icon,
+        color = def.color,
+    })
+    HB:Print(T.colorize(title, def.color or C.text)
+        .. " - " .. HB:FormatMetric(def, value)
+        .. ", beating " .. HB:FormatMetric(def, previous))
+end)
+
 HB:On("ALL_GOALS_MET", function(count)
     Toast:Show({
         title = "Every ring closed",

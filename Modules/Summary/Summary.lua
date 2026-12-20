@@ -152,10 +152,55 @@ function Summary:CreatePage(parent)
     end)
 
     ---------------------------------------------------------------------
+    -- Personal bests: the only thing on this page that is not about today.
+    -- Lifetime records (Core/Records.lua), one row per metric, so there is
+    -- always a number in front of you that you have not beaten yet.
+    --
+    -- 84px, with sp(2) of air above and below instead of the stack's usual
+    -- sp(3). The window's content area is only 530px at its smallest
+    -- (CONTENT_MIN_H in UI/Dashboard.lua) and the 176px hero, the 116px
+    -- week strip, this card and today's rows all have to fit inside it -
+    -- which is also where the detail rows below lost 2px of spacing each.
+    -- The rings are what this page is for, so nothing came out of those.
+    ---------------------------------------------------------------------
+    local bests = W.Card(page)
+    bests:SetPoint("TOPLEFT", week, "BOTTOMLEFT", 0, -sp(2))
+    bests:SetPoint("RIGHT", page, "RIGHT", 0, 0)
+    bests:SetHeight(84)
+
+    local bestsTitle = T.Text(bests, T.type.title, C.goldDim)
+    bestsTitle:SetPoint("TOPLEFT", bests, "TOPLEFT", sp(4), -sp(2))
+    bestsTitle:SetText("Personal bests")
+
+    -- "all time", spelled out, because the week card above already says
+    -- "2 perfect days" about the last seven and two bare counts on one
+    -- page reading as the same number would be worse than no count at all.
+    local bestsSub = T.Text(bests, T.type.small, C.textDim, "RIGHT")
+    bestsSub:SetPoint("TOPRIGHT", bests, "TOPRIGHT", -sp(4), -sp(2))
+
+    local bestRows = {}
+    for i, def in ipairs(metrics) do
+        local row = CreateFrame("Frame", nil, bests)
+        row:SetHeight(16)
+        row:SetPoint("TOPLEFT", bests, "TOPLEFT", sp(4), -sp(2) - sp(5) - (i - 1) * 17)
+        row:SetPoint("RIGHT", bests, "RIGHT", -sp(4), 0)
+
+        row.icon = T.Icon(row, def.icon, 12)
+        row.icon:SetPoint("LEFT")
+        row.name = T.Text(row, T.type.small, C.textDim)
+        row.name:SetPoint("LEFT", row.icon, "RIGHT", sp(2), 0)
+        row.name:SetText(def.title)
+        row.value = T.Text(row, T.type.small, C.text, "RIGHT")
+        row.value:SetPoint("RIGHT")
+        row.def = def
+        bestRows[i] = row
+    end
+
+    ---------------------------------------------------------------------
     -- Today's detail, one line per metric
     ---------------------------------------------------------------------
     local detail = W.Card(page)
-    detail:SetPoint("TOPLEFT", week, "BOTTOMLEFT", 0, -sp(3))
+    detail:SetPoint("TOPLEFT", bests, "BOTTOMLEFT", 0, -sp(2))
     detail:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
 
     local detailTitle = T.Text(detail, T.type.title, C.goldDim)
@@ -165,8 +210,11 @@ function Summary:CreatePage(parent)
     local rows = {}
     for i, def in ipairs(metrics) do
         local row = CreateFrame("Frame", nil, detail)
-        row:SetHeight(20)
-        row:SetPoint("TOPLEFT", detail, "TOPLEFT", sp(4), -sp(3) - sp(6) - (i - 1) * 22)
+        -- 18px rows on a 20px pitch, tightened from 20 on 22 to pay for the
+        -- personal bests card above: three of these plus the card still sit
+        -- inside the smallest content area the window can be dragged to.
+        row:SetHeight(18)
+        row:SetPoint("TOPLEFT", detail, "TOPLEFT", sp(4), -sp(3) - sp(5) - (i - 1) * 20)
         row:SetPoint("RIGHT", detail, "RIGHT", -sp(4), 0)
 
         row.icon = T.Icon(row, def.icon, 14)
@@ -207,6 +255,31 @@ function Summary:CreatePage(parent)
         end
         weekSub:SetText(closedDays > 0
             and (closedDays .. (closedDays == 1 and " perfect day" or " perfect days"))
+            or "")
+
+        for _, row in ipairs(bestRows) do
+            local rec = HB:Record(row.def.metric)
+            if rec then
+                -- The date is the half of a record that makes it a story,
+                -- so it is always shown - dimmed, because the number is
+                -- still the thing being read.
+                local when
+                if rec.key == HB:TodayKey() then
+                    when = "today"
+                elseif rec.time then
+                    when = (date("%d %b", rec.time):gsub("^0", ""))
+                else
+                    when = rec.key
+                end
+                row.value:SetText(HB:FormatMetric(row.def, rec.value)
+                    .. "  " .. T.colorize(when, C.textFaint))
+            else
+                row.value:SetText(T.colorize("no record yet", C.textFaint))
+            end
+        end
+        local perfect = HB:PerfectDays()
+        bestsSub:SetText(perfect > 0
+            and (perfect .. (perfect == 1 and " perfect day all time" or " perfect days all time"))
             or "")
 
         for _, row in ipairs(rows) do
