@@ -272,8 +272,8 @@ local card = Share.UI and Share.UI.card
 ok("card exists", card ~= nil)
 ok("card is shown", card and card:IsShown())
 is("card names the sender from the envelope", card and card.who:GetText(), "Byblock")
-ok("card says it is reported", card and card.reported:GetText():lower():find("reported") ~= nil,
-    card and card.reported:GetText())
+ok("card says it is reported", card and card.footer:GetText():lower():find("reported") ~= nil,
+    card and card.footer:GetText())
 ok("card carries the disclaimer",
     card and card.footer:GetText():find("own machine", 1, true) ~= nil,
     card and card.footer:GetText())
