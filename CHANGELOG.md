@@ -11,7 +11,7 @@ All notable changes to Hearthbeat are documented here.
 
 ### Fixed
 - Sleep page: the hero and the chart no longer disagree by a minute.
-- Sleep page: "an 8h sleep goal", not "a 8h".
+- Sleep page: the goal line reads "of your 8h sleep goal" instead of "of a 8h sleep goal".
 
 ## [1.0.0] - 2026-12-18
 
