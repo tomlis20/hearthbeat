@@ -57,6 +57,20 @@ function Sleep.Describe(seconds)
     return string.format("%dm", m)
 end
 
+-- Describe() is right for a night, but the rested bank fills over days and
+-- "864h 00m" is not an answer anyone can read off a screen, so anything of a
+-- day or more is reported in days and hours instead.
+function Sleep.DescribeLong(seconds)
+    seconds = math.floor(seconds or 0)
+    if seconds >= 86400 then
+        local d = math.floor(seconds / 86400)
+        local h = math.floor((seconds % 86400) / 3600)
+        if h > 0 then return string.format("%dd %dh", d, h) end
+        return string.format("%dd", d)
+    end
+    return Sleep.Describe(seconds)
+end
+
 -- A night's "quality", 0..1, judged only against the goal. Deliberately not
 -- a deep-sleep model: the game cannot know, and pretending would be fiction.
 function Sleep.Quality(seconds, goalSeconds)
@@ -91,4 +105,69 @@ end
 function Sleep.FormatClock(minutes)
     if not minutes then return "-" end
     return string.format("%02d:%02d", math.floor(minutes / 60) % 24, minutes % 60)
+end
+
+---------------------------------------------------------------------------
+-- Rested XP
+--
+-- Sleeping in an inn is how a levelling character banks rested XP, and the
+-- sensor already knows when and where you slept, so projecting that bank
+-- forward is the one thing this module can tell a player that stays useful
+-- after the joke wears off.
+--
+-- Both numbers below are Classic-era values and are UNVERIFIED on Forever.
+-- They are what vanilla did, taken from how the game behaved rather than
+-- from this client's own code or any Forever documentation, so they are a
+-- hint in the same sense as Sleep.BED_SPELL_IDS over in Sleep.lua: nothing
+-- recorded depends on them. Get them wrong and a projected "full in 5d" is
+-- wrong; the sleep log, the rings and the rested figure actually read from
+-- GetXPExhaustion are all unaffected. They are deliberately the only place
+-- the rate lives, so a player who times the real rate in game can correct
+-- it in one edit and every readout follows.
+Sleep.RESTED_RATE_LEVELS  = 0.05          -- a level's XP banked per...
+Sleep.RESTED_RATE_SECONDS = 8 * 3600      -- ...this long resting: 5% per 8h
+Sleep.RESTED_CAP_LEVELS   = 1.5           -- the bank stops at 1.5 levels
+Sleep.RESTED_LEVELS_PER_SECOND = Sleep.RESTED_RATE_LEVELS / Sleep.RESTED_RATE_SECONDS
+
+-- Project the rested bank forward.
+--
+--   restedXP         rested XP banked now (GetXPExhaustion)
+--   xpMax            XP needed to finish this level (UnitXPMax)
+--   levelsPerSecond  accrual rate, defaulting to the constant above
+--
+-- Returns nil when xpMax is missing or zero, and that nil is the point
+-- rather than an oversight: every field here is a ratio against a level's
+-- worth of XP, so without a level's worth of XP the honest answer is
+-- "unknown", not a row of zeroes. A character at the level cap reports
+-- xpMax 0, which is how the UI knows to draw nothing at all instead of an
+-- empty rested widget that reads as a bug.
+function Sleep.RestedProjection(restedXP, xpMax, levelsPerSecond)
+    if type(xpMax) ~= "number" or xpMax ~= xpMax or xpMax <= 0 then return nil end
+    if type(restedXP) ~= "number" or restedXP ~= restedXP or restedXP < 0 then
+        restedXP = 0
+    end
+    if type(levelsPerSecond) ~= "number" or levelsPerSecond ~= levelsPerSecond
+        or levelsPerSecond <= 0 then
+        levelsPerSecond = Sleep.RESTED_LEVELS_PER_SECOND
+    end
+
+    -- The client should never report more than the cap, but a bad read that
+    -- did would otherwise draw a bar past the end of its own track.
+    local capXP = xpMax * Sleep.RESTED_CAP_LEVELS
+    local banked = math.min(restedXP, capXP)
+    local levels = banked / xpMax
+    local remainingLevels = math.max(0, Sleep.RESTED_CAP_LEVELS - levels)
+
+    return {
+        xp = banked,
+        capXP = capXP,
+        levels = levels,                              -- fraction of a level
+        ofCap = levels / Sleep.RESTED_CAP_LEVELS,     -- 0..1 against the cap
+        remaining = capXP - banked,
+        full = remainingLevels <= 0,
+        -- Rounded rather than floored. The rate is a fraction of a fraction,
+        -- so the division lands a hair under a whole number as often as over
+        -- it, and flooring turns an exact ten days into "9d 23h".
+        secondsToFull = math.floor(remainingLevels / levelsPerSecond + 0.5),
+    }
 end

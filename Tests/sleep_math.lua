@@ -86,6 +86,74 @@ is("no sessions", Sleep.AverageClock({}, "out", function() return 0 end), nil)
 is("format nil", Sleep.FormatClock(nil), "-")
 is("format 7:05", Sleep.FormatClock(7 * 60 + 5), "07:05")
 
+print("== long spans read in days ==")
+is("ten days",      Sleep.DescribeLong(10 * 24 * HOUR), "10d")
+is("five and a bit", Sleep.DescribeLong(5 * 24 * HOUR + 6 * HOUR), "5d 6h")
+is("just under a day", Sleep.DescribeLong(23 * HOUR + 59 * 60), "23h 59m")
+is("short span",    Sleep.DescribeLong(45 * 60), "45m")
+is("nil span",      Sleep.DescribeLong(nil), "0m")
+
+print("== rested xp projection ==")
+-- A level worth 5000 XP, so the 1.5-level cap is 7500 and a full bank takes
+-- 1.5 / 0.05 * 8h = 240 hours of resting.
+local LEVEL = 5000
+local FULL_FROM_EMPTY = 240 * HOUR
+
+local empty = Sleep.RestedProjection(0, LEVEL)
+is("empty: nothing banked", empty.levels, 0)
+is("empty: nothing of cap", empty.ofCap, 0)
+is("empty: whole cap left", empty.remaining, 7500)
+is("empty: not full",       empty.full, false)
+is("empty: ten days to go", empty.secondsToFull, FULL_FROM_EMPTY)
+
+-- 3750 XP is three quarters of a level, which is half of the cap.
+local part = Sleep.RestedProjection(3750, LEVEL)
+is("part: three quarters",  part.levels, 0.75)
+is("part: half the cap",    part.ofCap, 0.5)
+is("part: xp still to bank", part.remaining, 3750)
+is("part: not full",        part.full, false)
+is("part: half the wait",   part.secondsToFull, FULL_FROM_EMPTY / 2)
+
+local full = Sleep.RestedProjection(7500, LEVEL)
+is("full: one and a half",  full.levels, 1.5)
+is("full: all of the cap",  full.ofCap, 1)
+is("full: nothing left",    full.remaining, 0)
+is("full: is full",         full.full, true)
+is("full: no wait",         full.secondsToFull, 0)
+
+-- A client reporting more than the cap would otherwise draw a bar past the
+-- end of its own track, so the bank is clamped rather than trusted.
+local over = Sleep.RestedProjection(9000, LEVEL)
+is("over cap: clamped",     over.xp, 7500)
+is("over cap: bar at 1",    over.ofCap, 1)
+is("over cap: is full",     over.full, true)
+
+print("== no level's worth of xp means unknown, not zero ==")
+-- A character at the level cap reports UnitXPMax 0. Every field of the
+-- projection is a ratio against that, so there is nothing honest to return
+-- and nothing safe to divide by.
+is("zero xp max",   Sleep.RestedProjection(1200, 0), nil)
+is("nil xp max",    Sleep.RestedProjection(1200, nil), nil)
+is("negative xp max", Sleep.RestedProjection(1200, -5000), nil)
+is("zero both",     Sleep.RestedProjection(0, 0), nil)
+
+print("== odd inputs do not poison the projection ==")
+is("nil rested is empty",   Sleep.RestedProjection(nil, LEVEL).levels, 0)
+is("negative rested is empty", Sleep.RestedProjection(-100, LEVEL).levels, 0)
+is("string rested is empty", Sleep.RestedProjection("lots", LEVEL).levels, 0)
+-- A caller handing over a nonsense rate gets the documented one back, so a
+-- bad argument cannot turn the projection into a division by zero.
+is("zero rate falls back", Sleep.RestedProjection(0, LEVEL, 0).secondsToFull, FULL_FROM_EMPTY)
+-- Doubling the rate halves the wait, which is the only thing the rate does.
+is("double rate, half wait",
+    Sleep.RestedProjection(0, LEVEL, Sleep.RESTED_LEVELS_PER_SECOND * 2).secondsToFull,
+    FULL_FROM_EMPTY / 2)
+
+print("== the unverified constants are where the comment says they are ==")
+is("5% of a level", Sleep.RESTED_RATE_LEVELS, 0.05)
+is("per 8 hours",   Sleep.RESTED_RATE_SECONDS, 8 * HOUR)
+is("caps at 1.5",   Sleep.RESTED_CAP_LEVELS, 1.5)
+
 print()
 print(string.format("%d passed, %d failed", pass, fail))
 os.exit(fail == 0 and 0 or 1)

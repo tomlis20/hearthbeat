@@ -182,6 +182,45 @@ local function restedSnapshot()
     }
 end
 
+-- Forever caps at 60. UnitXPMax dropping to 0 is the real signal that XP has
+-- stopped mattering and it is the one we trust; the cap below is only a
+-- second opinion, for a build where UnitXPMax keeps reporting a level's worth
+-- of XP after the cap and would otherwise leave a rested bar on screen that
+-- can never move. GetMaxPlayerLevel is nilable on this client, hence both.
+Sleep.LEVEL_CAP = 60
+
+local function atLevelCap(level)
+    if type(level) ~= "number" or level <= 0 then return false end
+    local cap = S(GetMaxPlayerLevel)
+    if type(cap) ~= "number" or cap <= 0 then cap = Sleep.LEVEL_CAP end
+    return level >= cap
+end
+
+-- The rested bank right now, or nil when rested XP does not apply to this
+-- character. The nil is the whole job of this function: GetXPExhaustion is
+-- nilable on this client, and a capped character has no rested XP to spend,
+-- and in both cases the right thing to put on screen is nothing at all - not
+-- a widget full of zeroes, which reads as a broken sensor rather than as an
+-- inapplicable one.
+--
+-- Resting state comes from Sleep.cache rather than a fresh IsResting, for the
+-- same reason the logout note does: the cache is kept current by the events
+-- Blizzard's own rested watcher listens to, so asking again buys nothing and
+-- would query units from wherever this happens to be called.
+function Sleep.RestedInfo()
+    -- restedSnapshot() cannot tell "no rested bonus" from "no such API" -
+    -- both arrive as nil and it folds them into 0 - so the API itself has to
+    -- be checked here, before the number it returns means anything.
+    if type(GetXPExhaustion) ~= "function" then return nil end
+    local r = restedSnapshot()
+    if atLevelCap(r.level) then return nil end
+    local info = Sleep.RestedProjection(r.xp, r.xpMax)
+    if not info then return nil end
+    info.resting = Sleep.cache.resting and true or false
+    info.bed = Sleep.cache.bed and true or false
+    return info
+end
+
 ---------------------------------------------------------------------------
 -- The logout note: writes cached values only, never a fresh query.
 ---------------------------------------------------------------------------
@@ -370,6 +409,21 @@ HB:RegisterCommand("sleep", "print today's sleep and whether you are resting", f
             .. " - log out here and it counts as sleep.")
     else
         HB:Print("Not resting. Log out in an inn, a city or a sleeping bag for sleep to count.")
+    end
+    -- Silent at the level cap and on a client with no GetXPExhaustion, which
+    -- is why this reads a nil rather than a zero.
+    local rested = Sleep.RestedInfo()
+    if rested then
+        HB:Print(string.format("Rested XP: %d%% of a level banked, %d%% of the %.1f-level cap.",
+            math.floor(rested.levels * 100 + 0.5),
+            math.floor(rested.ofCap * 100 + 0.5),
+            Sleep.RESTED_CAP_LEVELS))
+        if rested.full then
+            HB:Print("  That is the cap - resting longer banks nothing more.")
+        elseif rested.resting then
+            HB:Print("  About " .. Sleep.DescribeLong(rested.secondsToFull)
+                .. " of resting left to fill it, if the Classic accrual rate holds here.")
+        end
     end
     if Sleep.lastVerdict and Sleep.lastVerdict ~= "slept" then
         local why = {

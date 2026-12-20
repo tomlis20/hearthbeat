@@ -19,7 +19,7 @@ local function shortHours(seconds)
         if h >= 10 then return string.format("%dh", math.floor(h + 0.5)) end
         return (string.format("%.1fh", h):gsub("%.0h", "h"))
     end
-    return string.format("%dm", math.floor(seconds / 60 + 0.5))
+    return string.format("%dm", math.floor(seconds / 60))
 end
 
 local function clockOf(epoch)
@@ -104,11 +104,15 @@ function Sleep:CreatePage(parent)
     local dateText = T.Text(page, T.type.small, C.textDim, "RIGHT")
     dateText:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, -5)
 
-    -- Hero card: last night
+    -- Hero card: last night. Two heights, because the card grows by one row
+    -- when there is rested XP to report. Everything below anchors to its
+    -- bottom edge, so resizing the card is the whole of the reflow - the
+    -- stats and the chart follow it down the page on their own.
+    local HERO_H, HERO_H_RESTED = 112, 148
     local hero = W.Card(page)
     hero:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -sp(3))
     hero:SetPoint("RIGHT", page, "RIGHT", 0, 0)
-    hero:SetHeight(112)
+    hero:SetHeight(HERO_H)
 
     local big = T.Text(hero, T.type.hero, C.text)
     big:SetPoint("TOPLEFT", hero, "TOPLEFT", sp(4), -sp(4))
@@ -126,6 +130,24 @@ function Sleep:CreatePage(parent)
 
     local stateText = T.Text(hero, T.type.small, C.textFaint, "RIGHT")
     stateText:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", 0, -sp(2))
+
+    -- Rested XP. It sits in the hero card rather than in the stats row
+    -- because it is the readout a levelling player actually came for, and a
+    -- stat block has nowhere to put the "full in 5d" projection beside it.
+    -- All three pieces are hidden together when Sleep.RestedInfo() is nil.
+    local restedLabel = T.Text(hero, T.type.caption, C.textDim)
+    restedLabel:SetPoint("TOPLEFT", goalText, "BOTTOMLEFT", 0, -sp(3))
+    restedLabel:SetText("RESTED XP")
+
+    local restedText = T.Text(hero, T.type.small, C.text)
+    restedText:SetPoint("LEFT", restedLabel, "RIGHT", sp(2), 0)
+
+    -- Blue, not the sleep purple: the game paints rested XP blue on its own
+    -- experience bar, so two stacked purple bars read as one metric twice.
+    local restedBar = W.ProgressBar(hero, { 0.0, 0.39, 0.88, 1 }, 3)
+    restedBar:SetDoneColor(C.good)
+    restedBar:SetPoint("TOPLEFT", restedLabel, "BOTTOMLEFT", 0, -sp(2))
+    restedBar:SetPoint("RIGHT", hero, "RIGHT", -sp(4), 0)
 
     -- Stats row
     local statsRow = CreateFrame("Frame", nil, page)
@@ -189,7 +211,7 @@ function Sleep:CreatePage(parent)
         if goal > 0 and today.sleep >= goal then
             goalText:SetText(T.colorize("Goal reached", C.good) .. "  " .. Sleep.Describe(goal))
         else
-            goalText:SetText(string.format("%d%% of a %s sleep goal",
+            goalText:SetText(string.format("%d%% of your %s sleep goal",
                 goal > 0 and math.floor(today.sleep / goal * 100) or 0, Sleep.Describe(goal)))
         end
 
@@ -200,6 +222,36 @@ function Sleep:CreatePage(parent)
             stateText:SetText("Resting at " .. tostring(c.where or "an inn"))
         else
             stateText:SetText("Not resting")
+        end
+
+        -- nil means rested XP does not apply at all (no GetXPExhaustion, or
+        -- a capped character), so the row goes away entirely instead of
+        -- sitting there at 0%, which would look like a sensor that broke.
+        local rested = Sleep.RestedInfo()
+        if rested then
+            restedLabel:Show()
+            restedText:Show()
+            restedBar:Show()
+            -- The bar runs to the cap, not to one level, so the cap is named too or
+            -- "45%" sits over a bar a third full.
+            local banked = string.format("%d%% of a level banked (max %d%%)",
+                math.floor(rested.levels * 100 + 0.5),
+                math.floor((Sleep.RESTED_CAP_LEVELS or 1.5) * 100 + 0.5))
+            if rested.full then
+                restedText:SetText(banked .. "  " .. T.colorize("at the cap", C.good))
+            elseif rested.resting then
+                restedText:SetText(banked .. "  " .. T.colorize(
+                    "full in about " .. Sleep.DescribeLong(rested.secondsToFull), C.textFaint))
+            else
+                restedText:SetText(banked)
+            end
+            restedBar:SetProgress(rested.ofCap)
+            hero:SetHeight(HERO_H_RESTED)
+        else
+            restedLabel:Hide()
+            restedText:Hide()
+            restedBar:Hide()
+            hero:SetHeight(HERO_H)
         end
 
         local bedtime, wake, nights = Sleep:Rhythm(math.max(7, self.range))
