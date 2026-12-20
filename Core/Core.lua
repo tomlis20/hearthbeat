@@ -7,7 +7,7 @@ local ADDON, HB = ...
 _G.Hearthbeat = HB
 
 HB.name = ADDON
-HB.version = "0.5.0"
+HB.version = "1.0.0"
 
 ---------------------------------------------------------------------------
 -- Game events
